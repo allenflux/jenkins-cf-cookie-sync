@@ -1,0 +1,22 @@
+services:
+  cf-cookie-sync:
+    build: .
+    container_name: jenkins-cf-cookie-sync
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${BIND_ADDR:-127.0.0.1:18088}:8088"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - cf_sync_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/appuser/.cloudflared
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  cf_sync_data:
