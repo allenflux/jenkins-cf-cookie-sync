@@ -13,8 +13,8 @@ services:
       - cf_sync_data:/data
     read_only: true
     tmpfs:
-      - /tmp
-      - /home/appuser/.cloudflared
+      - /tmp:rw,nosuid,size=64m
+      - /home/appuser/.cloudflared:rw,nosuid,uid=10001,gid=10001,mode=0700,size=32m
     security_opt:
       - no-new-privileges:true
 

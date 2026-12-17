@@ -25,6 +25,7 @@ import re
 import shutil
 import ssl
 import subprocess
+import tempfile
 import threading
 import time
 from urllib import error, parse, request
@@ -430,10 +431,17 @@ class SyncService:
 
         def _worker():
             proc = None
+            tmp_home = None
             try:
                 # Pass BROWSER=true so cloudflared prints the URL cleanly without failing on missing GUI browser
                 env = dict(os.environ)
                 env["BROWSER"] = "/bin/true"
+                # Ensure cloudflared has a writable ~/.cloudflared directory (falls back to /tmp if tmpfs is root-owned)
+                cf_dir = Path(env.get("HOME") or str(Path.home())) / ".cloudflared"
+                if not (cf_dir.is_dir() and os.access(cf_dir, os.W_OK | os.X_OK)):
+                    tmp_home = tempfile.TemporaryDirectory(prefix="cf-login-")
+                    env["HOME"] = tmp_home.name
+                    (Path(tmp_home.name) / ".cloudflared").mkdir(mode=0o700, exist_ok=True)
                 proc = subprocess.Popen(
                     ["cloudflared", "access", "login", app_url],
                     stdout=subprocess.PIPE,
@@ -468,6 +476,7 @@ class SyncService:
                     ["cloudflared", "access", "token", f"-app={app_url}"],
                     text=True,
                     timeout=15,
+                    env=env,
                 ).strip()
                 res = self.sync_cookie(token, source="cloudflared")
                 with self.lock:
@@ -481,6 +490,8 @@ class SyncService:
                     self.login_session["finished_at"] = utc_iso()
                     self.login_session["message"] = str(exc)
             finally:
+                if tmp_home is not None:
+                    tmp_home.cleanup()
                 url_ready.set()
                 with self.lock:
                     if self._login_proc is proc:

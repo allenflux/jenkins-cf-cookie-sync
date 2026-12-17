@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 WORKDIR /app
 COPY app.py /app/app.py
 
-RUN useradd -m -u 10001 appuser && mkdir -p /data && chown -R appuser:appuser /app /data
+RUN useradd -m -u 10001 appuser && mkdir -p /data /home/appuser/.cloudflared && chown -R appuser:appuser /app /data /home/appuser/.cloudflared && chmod 0700 /home/appuser/.cloudflared
 USER appuser
 
 EXPOSE 8088
